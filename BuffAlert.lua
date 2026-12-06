@@ -21,7 +21,7 @@ local function info(id)
  if GetSpellInfo then local n,_,i=GetSpellInfo(id); return n,i end
 end
 local function setting(name)
- if not db.spells[name] then db.spells[name]={enabled=false,message=''} end
+ if not db.spells[name] then db.spells[name]={enabled=false,message='',applyToGroup=false} end
  return db.spells[name]
 end
 local function learned()
@@ -95,6 +95,7 @@ local function refresh()
     r=CreateFrame('Frame',nil,window.content); r:SetWidth(530); window.rows[i]=r
     r.icon=r:CreateTexture(nil,'ARTWORK'); r.icon:SetSize(24,24); r.icon:SetPoint('TOPLEFT',4,-4)
     r.check=check(r,name,32,0,s.enabled,function(v) s.enabled=v; refresh() end)
+    r.groupCheck=check(r,'Apply to Party/Raid',350,0,s.applyToGroup==true,function(v) s.applyToGroup=v end)
     r.edit=CreateFrame('EditBox',nil,r,'InputBoxTemplate'); r.edit:SetSize(405,26); r.edit:SetPoint('TOPLEFT',48,-34); r.edit:SetAutoFocus(false); r.edit:SetMaxBytes(255)
     r.edit:SetScript('OnTextChanged',function(self,user) if user then s.message=self:GetText() end end)
     r.edit:SetScript('OnEscapePressed',function(self) self:ClearFocus() end); r.edit:SetScript('OnEnterPressed',function(self) self:ClearFocus() end)
@@ -104,7 +105,7 @@ local function refresh()
      print('|cffff80ffBuff Alert whisper preview: To Example Player: '..msg..'|r')
     end)
    end
-   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
+   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); r.groupCheck:SetChecked(s.applyToGroup==true); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
   end
  end
  window.content:SetHeight(math.max(y,1)); window.status:SetText(count==0 and 'No matching learned spells. Try Include unlearned spells.' or (known and '' or 'Spellbook unavailable; showing all listed spells.'))
@@ -145,7 +146,7 @@ frame:SetScript('OnEvent',function(_,event,unit,a,b,c)
  -- Reject known non-player recipients; unknown recipients are left to chat API validation.
  for _,u in ipairs({'target','mouseover','focus','pet'}) do if UnitExists(u) then local n=GetUnitName(u,true); if readable(n) and n==entry.target and readable(UnitIsPlayer(u)) and not UnitIsPlayer(u) then debugPrint('Non-player recipient'); return end end end
  local message=expand(s.message,entry.name,entry.target,me); if #message>255 then debugPrint('Expanded message exceeds 255 bytes'); return end
- if isGroupMember(entry.target) then
+ if not s.applyToGroup and isGroupMember(entry.target) then
   debugPrint('Skipped group member',entry.target)
   return
  end
