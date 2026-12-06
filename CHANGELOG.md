@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1] - 2026-12-05 (test build)
+
+- Added an **Apply to Party/Raid** checkbox beside each spell.
+- When checked, that spell may whisper current group members; when unchecked, group members are excluded.
+- The checkbox defaults to unchecked for new and existing character settings, preserving v1.2.0 group suppression unless opted in.
+- The existing 10-second per-recipient cooldown still applies across spells, including ones opted into party/raid notifications.
+- Kept all existing custom whisper messages, enabled spells, and previews.
+
+
 ## [1.2.0] - 2026-12-05 (test build)
 
 - Removed Emote mode and its dropdown/button. Buff Alert again sends **whispers only**.
