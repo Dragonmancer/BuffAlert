@@ -3,7 +3,7 @@
 **Class-aware, customizable spell whisper notifications for World of Warcraft: Forever**
 
 **Author:** Dragonmancer  
-**Version:** 1.1.1 (public beta)  
+**Version:** 1.1.2 (public beta)  
 **Interface:** `16001`
 
 Buff Alert sends a customizable **whisper to the direct target or player-confirmed nearby emote** for a supported spell after the game reports that the spell was successfully cast. It supports buffs, resurrections and utility spells across nine classes, with a simple in-game configuration window.
@@ -14,7 +14,7 @@ Buff Alert sends a customizable **whisper to the direct target or player-confirm
 
 - Detects your character's class and presents a relevant spell list.
 - Opt-in notifications per spell; **all spells start disabled** and messages are blank.
-- Choose **Whisper** (automatically sent to direct target) or **Emote** (queued for player confirmation, visible to nearby players) separately for each spell. Existing settings default to Whisper.
+- Choose **Whisper** (automatically sent to direct target) or **Emote** (queued for player confirmation in the normal chat box, visible to nearby players) separately for each spell. Existing settings default to Whisper.
 - Displays message editing fields only for selected spells.
 - Keeps settings **per character**, not across your account.
 - Supports spell ranks using the spell's name as the setting key.
@@ -45,7 +45,7 @@ Interface/
 
 ## Use
 
-Open the configuration window with `/ba` or `/buffalert`. Check a spell, choose **Whisper** or **Emote**, and type a message in the field that appears. A checked spell with an empty message sends **nothing**. After a successful Emote-configured cast, click the **Send emote** button that appears for up to 20 seconds. WoW restricts sending custom emotes from addon spellcast events; they cannot be fully automatic. Emotes are visible to nearby players, not just the direct recipient. Only the most recent pending emote is shown. Changes save per character.
+Open the configuration window with `/ba` or `/buffalert`. Check a spell, choose **Whisper** or **Emote**, and type a message in the field that appears. A checked spell with an empty message sends **nothing**. After a successful Emote-configured cast, click the **Prepare emote** button that appears for up to 20 seconds, then press **Enter** in the normal WoW chat box to send. WoW restricts sending custom emotes from addon spellcast events; they cannot be fully automatic. Emotes are visible to nearby players, not just the direct recipient. Only the most recent pending emote is shown. Changes save per character.
 
 **Example message:**
 ```text
