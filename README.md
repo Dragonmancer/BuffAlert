@@ -3,10 +3,10 @@
 **Class-aware, customizable spell whisper notifications for World of Warcraft: Forever**
 
 **Author:** Dragonmancer  
-**Version:** 1.0.1 (public beta)  
+**Version:** 1.1.0 (public beta)  
 **Interface:** `16001`
 
-Buff Alert sends a customizable whisper to the **direct target** of a supported spell after the game reports that the spell was successfully cast. It supports buffs, resurrections and utility spells across nine classes, with a simple in-game configuration window.
+Buff Alert sends a customizable **whisper to the direct target or nearby emote** for a supported spell after the game reports that the spell was successfully cast. It supports buffs, resurrections and utility spells across nine classes, with a simple in-game configuration window.
 
 > **Public beta:** Core behavior and the Druid configuration have been tested in WoW: Forever. Other classes and selected special-purpose spells still need community verification. This is an unofficial community addon.
 
@@ -14,6 +14,7 @@ Buff Alert sends a customizable whisper to the **direct target** of a supported 
 
 - Detects your character's class and presents a relevant spell list.
 - Opt-in notifications per spell; **all spells start disabled** and messages are blank.
+- Choose **Whisper** (direct target only) or **Emote** (visible to nearby players) separately for each spell. Existing settings default to Whisper.
 - Displays message editing fields only for selected spells.
 - Keeps settings **per character**, not across your account.
 - Supports spell ranks using the spell's name as the setting key.
@@ -44,7 +45,7 @@ Interface/
 
 ## Use
 
-Open the configuration window with `/ba` or `/buffalert`. Check a spell and type a whisper message in the field that appears. A checked spell with an empty message **does not whisper**. Changes save per character.
+Open the configuration window with `/ba` or `/buffalert`. Check a spell, choose **Whisper** or **Emote**, and type a message in the field that appears. A checked spell with an empty message sends **nothing**. Emotes appear to nearby players, not just the direct recipient. Changes save per character.
 
 **Example message:**
 ```text
@@ -81,7 +82,7 @@ Some spells may be unavailable in Forever, and unusual targeting systems (for ex
 
 ## How notifications work
 
-The addon records a direct recipient and spellcast ID at `UNIT_SPELLCAST_SENT`, then whispers only if the matching cast ID and spell ID are reported by `UNIT_SPELLCAST_SUCCEEDED`. Unsuccessful attempts should not generate messages. The game may restrict or change event data; unreadable values are skipped rather than causing a whisper.
+The addon records a direct recipient and spellcast ID at `UNIT_SPELLCAST_SENT`, then sends the selected whisper or emote only if the matching cast ID and spell ID are reported by `UNIT_SPELLCAST_SUCCEEDED`. Unsuccessful attempts should not generate messages. The game may restrict or change event data; unreadable values are skipped rather than causing a whisper.
 
 Messages are sent through the game's whisper API. Buff Alert does not transmit settings to an external service.
 
