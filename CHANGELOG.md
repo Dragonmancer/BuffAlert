@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2] - 2026-12-05 (test build)
+
+- Fixed persistent protected-action errors when clicking the custom emote button.
+- The **Prepare emote** button now opens WoW's own chat entry with the custom `/e` command prefilled; press **Enter** to send. No addon code directly sends custom emotes.
+- Whisper behavior and both preview improvements are unchanged.
+
+
 ## [1.1.1] - 2026-12-05 (test build; awaiting in-game validation)
 
 - Fixed the blocked interface action caused by automatic custom emotes on protected WoW chat APIs.
