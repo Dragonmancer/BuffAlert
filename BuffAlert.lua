@@ -68,14 +68,22 @@ local function queueEmote(message,name)
    local payload=self.message
    self.message=nil; self:Hide()
    if payload then
-    local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
-    if send then send(payload,'EMOTE') end
+    -- Custom EMOTE is protected even when sent from an addon button.
+    -- Let the player send it through Blizzard's own chat edit box.
+    local chatText='/e '..payload
+    if ChatFrame_OpenChat then
+     ChatFrame_OpenChat(chatText)
+    elseif ChatFrameUtil and ChatFrameUtil.OpenChat then
+     ChatFrameUtil.OpenChat(chatText)
+    else
+     print('|cffff0000Buff Alert:|r Could not open chat. Type: '..chatText)
+    end
    end
   end)
   emotePrompt=b
  end
  emotePrompt.message=message
- emotePrompt:SetText('Send emote: '..name)
+ emotePrompt:SetText('Prepare emote: '..name)
  emotePrompt:Show()
  local saved=message
  C_Timer.After(20,function()
