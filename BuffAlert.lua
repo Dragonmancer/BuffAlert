@@ -1,0 +1,112 @@
+local catalog = {
+ DRUID={'Mark of the Wild','Gift of the Wild','Thorns','Innervate','Rebirth','Revive','Abolish Poison','Cure Poison','Remove Curse'},
+ PRIEST={'Power Word: Fortitude','Prayer of Fortitude','Divine Spirit','Prayer of Spirit','Shadow Protection','Prayer of Shadow Protection','Power Infusion','Fear Ward','Resurrection','Power Word: Shield','Pain Suppression','Guardian Spirit','Abolish Disease','Cure Disease'},
+ PALADIN={'Blessing of Might','Blessing of Wisdom','Blessing of Kings','Blessing of Salvation','Blessing of Light','Blessing of Sanctuary','Greater Blessing of Might','Greater Blessing of Wisdom','Greater Blessing of Kings','Greater Blessing of Salvation','Greater Blessing of Light','Greater Blessing of Sanctuary','Blessing of Protection','Blessing of Freedom','Blessing of Sacrifice','Lay on Hands','Redemption','Cleanse','Purify'},
+ SHAMAN={'Ancestral Spirit','Water Walking','Water Breathing','Earth Shield','Cure Poison','Cure Disease','Cleanse Spirit'},
+ WARLOCK={'Soulstone','Soulstone Resurrection','Unending Breath','Detect Invisibility','Detect Lesser Invisibility','Detect Greater Invisibility','Ritual of Summoning'},
+ MAGE={'Arcane Intellect','Arcane Brilliance','Amplify Magic','Dampen Magic','Remove Lesser Curse','Remove Curse','Focus Magic'},
+ WARRIOR={'Intervene','Vigilance'}, HUNTER={'Misdirection','Master\'s Call'}, ROGUE={'Tricks of the Trade'},
+}
+local _, class = UnitClass('player')
+local spells = catalog[class] or {}
+local allowed = {}; for _,name in ipairs(spells) do allowed[name]=true end
+local pending, db, window = {}, nil, nil
+local frame=CreateFrame('Frame')
+local function readable(v) return not issecretvalue or not issecretvalue(v) end
+local function debugPrint(...) if db and db.debug then print('|cff99ccffBuff Alert:|r',...) end end
+local function info(id)
+ if C_Spell and C_Spell.GetSpellInfo then local s=C_Spell.GetSpellInfo(id); if s then return s.name,s.iconID end end
+ if GetSpellInfo then local n,_,i=GetSpellInfo(id); return n,i end
+end
+local function setting(name)
+ if not db.spells[name] then db.spells[name]={enabled=false,message='' } end
+ return db.spells[name]
+end
+local function learned()
+ local found={}
+ if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and Enum and Enum.SpellBookSpellBank then
+  local bank=Enum.SpellBookSpellBank.Player
+  for i=1,C_SpellBook.GetNumSpellBookSkillLines() do
+   local line=C_SpellBook.GetSpellBookSkillLineInfo(i)
+   if line and (not line.offSpecID or line.offSpecID==0) then
+    for j=line.itemIndexOffset+1,line.itemIndexOffset+line.numSpellBookItems do
+     local item=C_SpellBook.GetSpellBookItemInfo(j,bank)
+     if item and not item.isPassive then local id=item.spellID or item.actionID; if id then local n,icon=info(id); if n then found[n]=icon or 134400 end end end
+    end
+   end
+  end
+ elseif GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemName then
+  for i=1,GetNumSpellTabs() do local _,_,offset,count=GetSpellTabInfo(i); for j=offset+1,offset+count do local n=GetSpellBookItemName(j,BOOKTYPE_SPELL or 'spell'); if n then found[n]=GetSpellBookItemTexture(j,BOOKTYPE_SPELL or 'spell') or 134400 end end end
+ else return nil end
+ return found
+end
+local function expand(message,name,target,selfName)
+ local vars={spell=name,target=target,player=selfName}
+ return (message:gsub('%%([%a]+)%%',function(k) return vars[k] or '%'..k..'%' end))
+end
+local function check(parent,label,x,y,value,callback)
+ local b=CreateFrame('CheckButton',nil,parent,'UICheckButtonTemplate'); b:SetPoint('TOPLEFT',x,y); b:SetChecked(value)
+ local t=b:CreateFontString(nil,'OVERLAY','GameFontNormal'); t:SetPoint('LEFT',b,'RIGHT',2,0); t:SetText(label)
+ b:SetScript('OnClick',function(self) callback(self:GetChecked() and true or false) end); return b
+end
+local function button(parent,label,w,x,y,callback)
+ local b=CreateFrame('Button',nil,parent,'UIPanelButtonTemplate'); b:SetSize(w,24); b:SetPoint('TOPLEFT',x,y); b:SetText(label); b:SetScript('OnClick',callback); return b
+end
+local function refresh()
+ if not window then return end
+ for _,r in pairs(window.rows) do r:Hide() end
+ local ok,known=pcall(learned); if not ok or not known then known=nil end
+ local y=0; local count=0
+ for i,name in ipairs(spells) do
+  if window.showAll or not known or known[name] then
+   count=count+1; local s=setting(name); local r=window.rows[i]
+   if not r then
+    r=CreateFrame('Frame',nil,window.content); r:SetWidth(530); window.rows[i]=r
+    r.icon=r:CreateTexture(nil,'ARTWORK'); r.icon:SetSize(24,24); r.icon:SetPoint('TOPLEFT',4,-4)
+    r.check=check(r,name,32,0,s.enabled,function(v) s.enabled=v; refresh() end)
+    r.edit=CreateFrame('EditBox',nil,r,'InputBoxTemplate'); r.edit:SetSize(405,26); r.edit:SetPoint('TOPLEFT',48,-34); r.edit:SetAutoFocus(false); r.edit:SetMaxBytes(255)
+    r.edit:SetScript('OnTextChanged',function(self,user) if user then s.message=self:GetText() end end)
+    r.edit:SetScript('OnEscapePressed',function(self) self:ClearFocus() end); r.edit:SetScript('OnEnterPressed',function(self) self:ClearFocus() end)
+    r.preview=button(r,'Preview',65,458,-35,function() local me=GetUnitName('player',true); print('|cffff80ffBuff Alert preview: '..expand(s.message,name,'Example Player',me or 'Player')..'|r') end)
+   end
+   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
+  end
+ end
+ window.content:SetHeight(math.max(y,1)); window.status:SetText(count==0 and 'No matching learned spells. Try Include unlearned spells.' or (known and '' or 'Spellbook unavailable; showing all listed spells.'))
+end
+local function open()
+ if not window then
+  local w=CreateFrame('Frame','BuffAlertWindow',UIParent,'BasicFrameTemplateWithInset'); window=w; w:SetSize(590,510); w:SetPoint('CENTER'); w:SetFrameStrata('DIALOG'); w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag('LeftButton'); w:SetScript('OnDragStart',w.StartMoving); w:SetScript('OnDragStop',w.StopMovingOrSizing); w.TitleText:SetText('Buff Alert - '..class); tinsert(UISpecialFrames,'BuffAlertWindow')
+  check(w,'Debug',410,-32,db.debug,function(v) db.debug=v end)
+  check(w,'Include unlearned spells',12,-32,false,function(v) w.showAll=v; refresh() end)
+  local hint=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); hint:SetPoint('TOPLEFT',16,-70); hint:SetWidth(550); hint:SetJustifyH('LEFT'); hint:SetText('Select spell(s) below to add a custom target whisper. Empty messages never send.')
+  local scroll=CreateFrame('ScrollFrame',nil,w,'UIPanelScrollFrameTemplate'); scroll:SetPoint('TOPLEFT',16,-96); scroll:SetPoint('BOTTOMRIGHT',-34,100); w.content=CreateFrame('Frame',nil,scroll); w.content:SetSize(530,1); scroll:SetScrollChild(w.content); w.rows={}
+  w.status=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); w.status:SetPoint('BOTTOMLEFT',16,82)
+  local foot=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); foot:SetPoint('BOTTOMLEFT',16,15); foot:SetWidth(550); foot:SetJustifyH('LEFT'); foot:SetText('Available custom variables: %spell%  %target%  %player%\n\nExample (Mark of the Wild): %player% casts %spell% on %target%\nResult: (Your Name) casts Mark of the Wild on (Target Name)')
+ end
+ refresh(); window:Show()
+end
+frame:RegisterEvent('ADDON_LOADED'); frame:RegisterEvent('SPELLS_CHANGED')
+for _,e in ipairs({'UNIT_SPELLCAST_SENT','UNIT_SPELLCAST_SUCCEEDED','UNIT_SPELLCAST_FAILED','UNIT_SPELLCAST_INTERRUPTED'}) do frame:RegisterUnitEvent(e,'player') end
+frame:SetScript('OnEvent',function(_,event,unit,a,b,c)
+ if event=='ADDON_LOADED' then if unit=='BuffAlert' then BuffAlertDB=BuffAlertDB or {debug=false,spells={}}; db=BuffAlertDB; db.enabled=nil; db.spells=db.spells or {} end; return end
+ if not db then return end
+ if event=='SPELLS_CHANGED' then if window and window:IsShown() then refresh() end; return end
+ if event=='UNIT_SPELLCAST_SENT' then
+  if not readable(a) or not readable(b) or not readable(c) or type(a)~='string' or a=='' or type(b)~='string' or type(c)~='number' then return end
+  local name=info(c); if not readable(name) or type(name)~='string' or not allowed[name] then return end
+  local s=setting(name); if not s.enabled or not s.message:find('%S') then return end
+  local entry={target=a,id=c,name=name}; pending[b]=entry; C_Timer.After(120,function() if pending[b]==entry then pending[b]=nil end end); debugPrint('Captured',name,a); return
+ end
+ if not readable(a) or type(a)~='string' then return end
+ local entry=pending[a]; pending[a]=nil
+ if not entry or event~='UNIT_SPELLCAST_SUCCEEDED' or not readable(b) or b~=entry.id then return end
+ local s=setting(entry.name); if not s.enabled or not s.message:find('%S') then return end
+ local me=GetUnitName('player',true); if not readable(me) or type(me)~='string' or entry.target:lower()==me:lower() then return end
+ -- Reject known non-player recipients; unknown recipients are left to chat API validation.
+ for _,u in ipairs({'target','mouseover','focus','pet'}) do if UnitExists(u) then local n=GetUnitName(u,true); if readable(n) and n==entry.target and readable(UnitIsPlayer(u)) and not UnitIsPlayer(u) then debugPrint('Non-player recipient'); return end end end
+ local message=expand(s.message,entry.name,entry.target,me); if #message>255 then debugPrint('Expanded message exceeds 255 bytes'); return end
+ local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage; if not send then return end
+ local ok,err=pcall(send,message,'WHISPER',nil,entry.target); if ok then debugPrint('Whisper requested for',entry.target) else debugPrint('Whisper failed',err) end
+end)
+SLASH_BUFFALERT1='/ba'; SLASH_BUFFALERT2='/buffalert'; SlashCmdList.BUFFALERT=function(msg) if not db then return end; if msg:lower():match('^%s*debug%s*$') then db.debug=not db.debug; print('Buff Alert debug: '..(db.debug and 'ON' or 'OFF')) else open() end end
