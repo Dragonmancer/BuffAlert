@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1] - 2026-12-05 (test build; awaiting in-game validation)
+
+- Fixed the blocked interface action caused by automatic custom emotes on protected WoW chat APIs.
+- Emote-configured spells now queue a **Send emote** button after a successful cast; click to announce. The prompt expires after 20 seconds and newer casts replace the pending text.
+- Preview now distinguishes Whisper and Emote, including the player's name for emotes.
+- Preview replaces supported raid target tokens (`{star}`, `{moon}`, `{rt1}`–`{rt8}`, etc.) with local icon textures.
+- Existing character settings and message content remain unchanged.
+
+
 ## [1.1.0] - 2026-12-05 (public beta; awaiting in-game testing)
 
 - Added a per-spell **Whisper / Emote** dropdown next to enabled spell entries.
