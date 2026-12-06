@@ -87,7 +87,7 @@ local function refresh()
     r.edit:SetScript('OnEscapePressed',function(self) self:ClearFocus() end); r.edit:SetScript('OnEnterPressed',function(self) self:ClearFocus() end)
     r.preview=button(r,'Preview',65,458,-35,function() local me=GetUnitName('player',true); print('|cffff80ffBuff Alert preview: '..expand(s.message,name,'Example Player',me or 'Player')..'|r') end)
    end
-   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); UIDropDownMenu_SetSelectedValue(r.channel,s.channel); UIDropDownMenu_SetText(r.channel,s.channel=='EMOTE' and 'Emote' or 'Whisper'); r.channel:SetShown(s.enabled); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
+   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); UIDropDownMenu_SetSelectedValue(r.channel,s.channel); UIDropDownMenu_SetText(r.channel,s.channel=='EMOTE' and 'Emote' or 'Whisper'); r.channel:Show(); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
   end
  end
  window.content:SetHeight(math.max(y,1)); window.status:SetText(count==0 and 'No matching learned spells. Try Include unlearned spells.' or (known and '' or 'Spellbook unavailable; showing all listed spells.'))
