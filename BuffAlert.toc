@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Buff Alert
-## Notes: Custom whispers or emotes after successful targeted spells.
-## Version: 1.1.2
+## Notes: Custom whispers after successful targeted spells.
+## Version: 1.2.0
 ## Author: Dragonmancer
 ## SavedVariablesPerCharacter: BuffAlertDB
 BuffAlert.lua
