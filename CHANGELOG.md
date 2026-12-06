@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0] - 2026-12-05 (test build)
+
+- Removed Emote mode and its dropdown/button. Buff Alert again sends **whispers only**.
+- Added a **10-second per-recipient cooldown**, shared by all configured spells, to reduce consecutive buff notifications.
+- Suppresses whispers to recipients in your **current party or raid**.
+- Previous enabled spells and custom messages remain saved per character; old Emote preferences are ignored.
+- Kept local preview formatting and raid-marker icons.
+
+
 ## [1.1.2] - 2026-12-05 (test build)
 
 - Fixed persistent protected-action errors when clicking the custom emote button.
