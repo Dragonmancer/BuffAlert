@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-12-05 (public beta; awaiting in-game testing)
+
+- Added a per-spell **Whisper / Emote** dropdown next to enabled spell entries.
+- Whisper remains the default for existing configurations to preserve saved behavior.
+- Emote sends a nearby custom text emote after the same successful-cast check; it does not privately message the target.
+- Updated GUI instructions to mention whispers and emotes.
+- Kept all character settings and existing spell messages intact.
+
+
 ## [1.0.1] - 2026-12-05 (public beta)
 
 - Removed the redundant global **Enable notifications** toggle.
