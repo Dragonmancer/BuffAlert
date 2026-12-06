@@ -86,10 +86,14 @@ local function open()
  end
  refresh(); window:Show()
 end
-frame:RegisterEvent('ADDON_LOADED'); frame:RegisterEvent('SPELLS_CHANGED')
+frame:RegisterEvent('ADDON_LOADED'); frame:RegisterEvent('SPELLS_CHANGED'); frame:RegisterEvent('PLAYER_LOGIN')
 for _,e in ipairs({'UNIT_SPELLCAST_SENT','UNIT_SPELLCAST_SUCCEEDED','UNIT_SPELLCAST_FAILED','UNIT_SPELLCAST_INTERRUPTED'}) do frame:RegisterUnitEvent(e,'player') end
 frame:SetScript('OnEvent',function(_,event,unit,a,b,c)
  if event=='ADDON_LOADED' then if unit=='BuffAlert' then BuffAlertDB=BuffAlertDB or {debug=false,spells={}}; db=BuffAlertDB; db.enabled=nil; db.spells=db.spells or {} end; return end
+ if event=='PLAYER_LOGIN' then
+  print('|cffff0000Buff Alert|r|cffffffff: Type |r|cffff0000/ba|r|cffffffff for options!|r')
+  return
+ end
  if not db then return end
  if event=='SPELLS_CHANGED' then if window and window:IsShown() then refresh() end; return end
  if event=='UNIT_SPELLCAST_SENT' then
