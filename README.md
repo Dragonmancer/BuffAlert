@@ -3,7 +3,7 @@
 **Class-aware, customizable spell whisper notifications for World of Warcraft: Forever**
 
 **Author:** Dragonmancer  
-**Version:** 1.2.0 (public beta)  
+**Version:** 1.2.1 (public beta)  
 **Interface:** `16001`
 
 Buff Alert sends a customizable **whisper to the direct target** of a supported spell after the game reports that the spell was successfully cast. It supports buffs, resurrections and utility spells across nine classes, with a simple in-game configuration window.
@@ -23,7 +23,7 @@ Buff Alert sends a customizable **whisper to the direct target** of a supported 
 - Whisper recipient is the **direct spell target only**. Group buffs do not whisper every affected group member.
 - Offers a local **Preview** button with raid-marker textures, plus optional debug output.
 - Suppresses repeat whispers to the same player for **10 seconds**, across all spells.
-- Does not whisper members of your current party or raid.
+- By default, does not whisper members of your current party or raid. Enable **Apply to Party/Raid** on individual spells to allow group recipients.
 - Includes an **Include unlearned spells** toggle for browsing spell candidates.
 - No external libraries or UI framework dependency.
 
