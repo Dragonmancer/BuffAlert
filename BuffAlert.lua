@@ -10,7 +10,7 @@ local catalog = {
 local _, class = UnitClass('player')
 local spells = catalog[class] or {}
 local allowed = {}; for _,name in ipairs(spells) do allowed[name]=true end
-local pending, db, window = {}, nil, nil
+local pending, db, window, emotePrompt = {}, nil, nil, nil
 local frame=CreateFrame('Frame')
 local function readable(v) return not issecretvalue or not issecretvalue(v) end
 local function debugPrint(...) if db and db.debug then print('|cff99ccffBuff Alert:|r',...) end end
@@ -45,6 +45,45 @@ end
 local function expand(message,name,target,selfName)
  local vars={spell=name,target=target,player=selfName}
  return (message:gsub('%%([%a]+)%%',function(k) return vars[k] or '%'..k..'%' end))
+end
+local icons={star=1,circle=2,diamond=3,triangle=4,moon=5,square=6,cross=7,skull=8,
+ rt1=1,rt2=2,rt3=3,rt4=4,rt5=5,rt6=6,rt7=7,rt8=8}
+local function previewMarkers(message)
+ return (message:gsub('{([^{}]+)}',function(mark)
+  local n=icons[mark:lower()]
+  if n then return '|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_'..n..':14:14|t' end
+  return '{'..mark..'}'
+ end))
+end
+-- Custom emotes require a hardware click on modern WoW clients.
+-- Queue the most recent emote instead of sending a protected chat action from a spellcast event.
+local function queueEmote(message,name)
+ if not emotePrompt then
+  local b=CreateFrame('Button','BuffAlertSendEmote',UIParent,'UIPanelButtonTemplate')
+  b:SetSize(230,30); b:SetPoint('CENTER',UIParent,'CENTER',0,-160)
+  b:SetFrameStrata('DIALOG'); b:SetMovable(true); b:EnableMouse(true)
+  b:RegisterForDrag('LeftButton')
+  b:SetScript('OnDragStart',b.StartMoving); b:SetScript('OnDragStop',b.StopMovingOrSizing)
+  b:SetScript('OnClick',function(self)
+   local payload=self.message
+   self.message=nil; self:Hide()
+   if payload then
+    local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+    if send then send(payload,'EMOTE') end
+   end
+  end)
+  emotePrompt=b
+ end
+ emotePrompt.message=message
+ emotePrompt:SetText('Send emote: '..name)
+ emotePrompt:Show()
+ local saved=message
+ C_Timer.After(20,function()
+  if emotePrompt and emotePrompt.message==saved then
+   emotePrompt.message=nil
+   emotePrompt:Hide()
+  end
+ end)
 end
 local function check(parent,label,x,y,value,callback)
  local b=CreateFrame('CheckButton',nil,parent,'UICheckButtonTemplate'); b:SetPoint('TOPLEFT',x,y); b:SetChecked(value)
@@ -85,7 +124,15 @@ local function refresh()
     r.edit=CreateFrame('EditBox',nil,r,'InputBoxTemplate'); r.edit:SetSize(405,26); r.edit:SetPoint('TOPLEFT',48,-34); r.edit:SetAutoFocus(false); r.edit:SetMaxBytes(255)
     r.edit:SetScript('OnTextChanged',function(self,user) if user then s.message=self:GetText() end end)
     r.edit:SetScript('OnEscapePressed',function(self) self:ClearFocus() end); r.edit:SetScript('OnEnterPressed',function(self) self:ClearFocus() end)
-    r.preview=button(r,'Preview',65,458,-35,function() local me=GetUnitName('player',true); print('|cffff80ffBuff Alert preview: '..expand(s.message,name,'Example Player',me or 'Player')..'|r') end)
+    r.preview=button(r,'Preview',65,458,-35,function()
+     local me=GetUnitName('player',true) or 'Player'
+     local msg=previewMarkers(expand(s.message,name,'Example Player',me))
+     if s.channel=='EMOTE' then
+      print('|cffff8040Buff Alert emote preview: '..me..' '..msg..'|r')
+     else
+      print('|cffff80ffBuff Alert whisper preview: To Example Player: '..msg..'|r')
+     end
+    end)
    end
    r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); UIDropDownMenu_SetSelectedValue(r.channel,s.channel); UIDropDownMenu_SetText(r.channel,s.channel=='EMOTE' and 'Emote' or 'Whisper'); r.channel:Show(); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
   end
@@ -129,13 +176,12 @@ frame:SetScript('OnEvent',function(_,event,unit,a,b,c)
  for _,u in ipairs({'target','mouseover','focus','pet'}) do if UnitExists(u) then local n=GetUnitName(u,true); if readable(n) and n==entry.target and readable(UnitIsPlayer(u)) and not UnitIsPlayer(u) then debugPrint('Non-player recipient'); return end end end
  local message=expand(s.message,entry.name,entry.target,me); if #message>255 then debugPrint('Expanded message exceeds 255 bytes'); return end
  local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage; if not send then return end
- local channel=s.channel=='EMOTE' and 'EMOTE' or 'WHISPER'
- local ok,err
- if channel=='EMOTE' then
-  ok,err=pcall(send,message,'EMOTE')
+ if s.channel=='EMOTE' then
+  queueEmote(message,entry.name)
+  debugPrint('Emote queued (click Send emote)',entry.name)
  else
-  ok,err=pcall(send,message,'WHISPER',nil,entry.target)
+  local ok,err=pcall(send,message,'WHISPER',nil,entry.target)
+  if ok then debugPrint('Whisper requested for',entry.target) else debugPrint('Whisper failed',err) end
  end
- if ok then debugPrint(channel..' requested for',entry.target) else debugPrint(channel..' failed',err) end
 end)
 SLASH_BUFFALERT1='/ba'; SLASH_BUFFALERT2='/buffalert'; SlashCmdList.BUFFALERT=function(msg) if not db then return end; if msg:lower():match('^%s*debug%s*$') then db.debug=not db.debug; print('Buff Alert debug: '..(db.debug and 'ON' or 'OFF')) else open() end end
