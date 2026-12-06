@@ -1,0 +1,20 @@
+# Changelog
+
+## [1.0.1] - 2026-12-05 (public beta)
+
+- Removed the redundant global **Enable notifications** toggle.
+- Renamed **Show all candidates** to **Include unlearned spells**.
+- Clarified the instructions displayed at the top of the configuration window.
+- Updated the footer to document `%spell%`, `%target%`, and `%player%`, including a substitution example.
+- Removed `%rank%` expansion and the “Direct recipient only” footer text.
+- Retained per-character saved settings and existing notification behavior.
+
+## [1.0.0] - 2026-12-05 (initial test build)
+
+- Added class-aware spell lists for the nine original classes.
+- Added opt-in per-spell checkboxes and custom message fields.
+- Added direct-recipient whisper notifications on matched successful spellcasts.
+- Added learned-spell filtering, message preview, and debug mode.
+- Added per-character SavedVariables and slash commands `/ba` / `/buffalert`.
+
+> Dates above reflect the initial public-beta publication period, not a historical Git tag. In-game testing has been most extensive on Druid; other classes remain beta coverage.
