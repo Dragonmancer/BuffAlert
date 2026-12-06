@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Buff Alert
+## Notes: Custom whispers after successful targeted spells.
+## Version: 1.0.1
+## Author: Dragonmancer
+## SavedVariablesPerCharacter: BuffAlertDB
+BuffAlert.lua
