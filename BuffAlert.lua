@@ -10,7 +10,9 @@ local catalog = {
 local _, class = UnitClass('player')
 local spells = catalog[class] or {}
 local allowed = {}; for _,name in ipairs(spells) do allowed[name]=true end
-local pending, db, window, emotePrompt = {}, nil, nil, nil
+local pending, db, window = {}, nil, nil
+local lastWhisper = {}
+local WHISPER_COOLDOWN = 10
 local frame=CreateFrame('Frame')
 local function readable(v) return not issecretvalue or not issecretvalue(v) end
 local function debugPrint(...) if db and db.debug then print('|cff99ccffBuff Alert:|r',...) end end
@@ -19,10 +21,8 @@ local function info(id)
  if GetSpellInfo then local n,_,i=GetSpellInfo(id); return n,i end
 end
 local function setting(name)
- if not db.spells[name] then db.spells[name]={enabled=false,message='',channel='WHISPER'} end
- local entry=db.spells[name]
- if entry.channel~='EMOTE' then entry.channel='WHISPER' end -- Migrate existing settings without changing their behavior.
- return entry
+ if not db.spells[name] then db.spells[name]={enabled=false,message=''} end
+ return db.spells[name]
 end
 local function learned()
  local found={}
@@ -55,43 +55,25 @@ local function previewMarkers(message)
   return '{'..mark..'}'
  end))
 end
--- Custom emotes require a hardware click on modern WoW clients.
--- Queue the most recent emote instead of sending a protected chat action from a spellcast event.
-local function queueEmote(message,name)
- if not emotePrompt then
-  local b=CreateFrame('Button','BuffAlertSendEmote',UIParent,'UIPanelButtonTemplate')
-  b:SetSize(230,30); b:SetPoint('CENTER',UIParent,'CENTER',0,-160)
-  b:SetFrameStrata('DIALOG'); b:SetMovable(true); b:EnableMouse(true)
-  b:RegisterForDrag('LeftButton')
-  b:SetScript('OnDragStart',b.StartMoving); b:SetScript('OnDragStop',b.StopMovingOrSizing)
-  b:SetScript('OnClick',function(self)
-   local payload=self.message
-   self.message=nil; self:Hide()
-   if payload then
-    -- Custom EMOTE is protected even when sent from an addon button.
-    -- Let the player send it through Blizzard's own chat edit box.
-    local chatText='/e '..payload
-    if ChatFrame_OpenChat then
-     ChatFrame_OpenChat(chatText)
-    elseif ChatFrameUtil and ChatFrameUtil.OpenChat then
-     ChatFrameUtil.OpenChat(chatText)
-    else
-     print('|cffff0000Buff Alert:|r Could not open chat. Type: '..chatText)
-    end
+-- Prevent repetitive whispers to the same recipient, regardless of which buff was cast.
+-- Do not whisper members of your current party or raid.
+local function isGroupMember(name)
+ if not readable(name) or type(name)~='string' then return false end
+ local count=GetNumGroupMembers and GetNumGroupMembers() or 0
+ if count<=0 then return false end
+ local raid=IsInRaid and IsInRaid()
+ local prefix=raid and 'raid' or 'party'
+ local limit=raid and count or math.max(0,count-1)
+ for index=1,limit do
+  local unit=prefix..index
+  if UnitExists(unit) then
+   local unitName=GetUnitName(unit,true)
+   if readable(unitName) and type(unitName)=='string' and unitName:lower()==name:lower() then
+    return true
    end
-  end)
-  emotePrompt=b
- end
- emotePrompt.message=message
- emotePrompt:SetText('Prepare emote: '..name)
- emotePrompt:Show()
- local saved=message
- C_Timer.After(20,function()
-  if emotePrompt and emotePrompt.message==saved then
-   emotePrompt.message=nil
-   emotePrompt:Hide()
   end
- end)
+ end
+ return false
 end
 local function check(parent,label,x,y,value,callback)
  local b=CreateFrame('CheckButton',nil,parent,'UICheckButtonTemplate'); b:SetPoint('TOPLEFT',x,y); b:SetChecked(value)
@@ -113,36 +95,16 @@ local function refresh()
     r=CreateFrame('Frame',nil,window.content); r:SetWidth(530); window.rows[i]=r
     r.icon=r:CreateTexture(nil,'ARTWORK'); r.icon:SetSize(24,24); r.icon:SetPoint('TOPLEFT',4,-4)
     r.check=check(r,name,32,0,s.enabled,function(v) s.enabled=v; refresh() end)
-    r.channel=CreateFrame('Frame',nil,r,'UIDropDownMenuTemplate')
-    r.channel:SetPoint('TOPRIGHT',r,'TOPRIGHT',9,5)
-    UIDropDownMenu_SetWidth(r.channel,94)
-    UIDropDownMenu_Initialize(r.channel,function(self)
-     for _,option in ipairs({{'Whisper','WHISPER'},{'Emote','EMOTE'}}) do
-      local label,value=option[1],option[2]
-      local item=UIDropDownMenu_CreateInfo()
-      item.text=label; item.value=value; item.checked=(s.channel==value)
-      item.func=function()
-       s.channel=value
-       UIDropDownMenu_SetSelectedValue(self,value)
-       UIDropDownMenu_SetText(self,label)
-      end
-      UIDropDownMenu_AddButton(item)
-     end
-    end)
     r.edit=CreateFrame('EditBox',nil,r,'InputBoxTemplate'); r.edit:SetSize(405,26); r.edit:SetPoint('TOPLEFT',48,-34); r.edit:SetAutoFocus(false); r.edit:SetMaxBytes(255)
     r.edit:SetScript('OnTextChanged',function(self,user) if user then s.message=self:GetText() end end)
     r.edit:SetScript('OnEscapePressed',function(self) self:ClearFocus() end); r.edit:SetScript('OnEnterPressed',function(self) self:ClearFocus() end)
     r.preview=button(r,'Preview',65,458,-35,function()
      local me=GetUnitName('player',true) or 'Player'
      local msg=previewMarkers(expand(s.message,name,'Example Player',me))
-     if s.channel=='EMOTE' then
-      print('|cffff8040Buff Alert emote preview: '..me..' '..msg..'|r')
-     else
-      print('|cffff80ffBuff Alert whisper preview: To Example Player: '..msg..'|r')
-     end
+     print('|cffff80ffBuff Alert whisper preview: To Example Player: '..msg..'|r')
     end)
    end
-   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); UIDropDownMenu_SetSelectedValue(r.channel,s.channel); UIDropDownMenu_SetText(r.channel,s.channel=='EMOTE' and 'Emote' or 'Whisper'); r.channel:Show(); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
+   r:ClearAllPoints(); r:SetPoint('TOPLEFT',0,-y); r:SetHeight(s.enabled and 70 or 34); r.icon:SetTexture(known and known[name] or 134400); r.check:SetChecked(s.enabled); r.edit:SetText(s.message); r.edit:SetShown(s.enabled); r.preview:SetShown(s.enabled); r:Show(); y=y+r:GetHeight()
   end
  end
  window.content:SetHeight(math.max(y,1)); window.status:SetText(count==0 and 'No matching learned spells. Try Include unlearned spells.' or (known and '' or 'Spellbook unavailable; showing all listed spells.'))
@@ -152,7 +114,7 @@ local function open()
   local w=CreateFrame('Frame','BuffAlertWindow',UIParent,'BasicFrameTemplateWithInset'); window=w; w:SetSize(590,510); w:SetPoint('CENTER'); w:SetFrameStrata('DIALOG'); w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag('LeftButton'); w:SetScript('OnDragStart',w.StartMoving); w:SetScript('OnDragStop',w.StopMovingOrSizing); w.TitleText:SetText('Buff Alert - '..class); tinsert(UISpecialFrames,'BuffAlertWindow')
   check(w,'Debug',410,-32,db.debug,function(v) db.debug=v end)
   check(w,'Include unlearned spells',12,-32,false,function(v) w.showAll=v; refresh() end)
-  local hint=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); hint:SetPoint('TOPLEFT',16,-70); hint:SetWidth(550); hint:SetJustifyH('LEFT'); hint:SetText('Select spell(s) below to add a custom target whisper or emote. Empty messages never send.')
+  local hint=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); hint:SetPoint('TOPLEFT',16,-70); hint:SetWidth(550); hint:SetJustifyH('LEFT'); hint:SetText('Select spell(s) below to add a custom target whisper. Empty messages never send.')
   local scroll=CreateFrame('ScrollFrame',nil,w,'UIPanelScrollFrameTemplate'); scroll:SetPoint('TOPLEFT',16,-96); scroll:SetPoint('BOTTOMRIGHT',-34,100); w.content=CreateFrame('Frame',nil,scroll); w.content:SetSize(530,1); scroll:SetScrollChild(w.content); w.rows={}
   w.status=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); w.status:SetPoint('BOTTOMLEFT',16,82)
   local foot=w:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); foot:SetPoint('BOTTOMLEFT',16,15); foot:SetWidth(550); foot:SetJustifyH('LEFT'); foot:SetText('Available custom variables: %spell%  %target%  %player%\n\nExample (Mark of the Wild): %player% casts %spell% on %target%\nResult: (Your Name) casts Mark of the Wild on (Target Name)')
@@ -183,13 +145,23 @@ frame:SetScript('OnEvent',function(_,event,unit,a,b,c)
  -- Reject known non-player recipients; unknown recipients are left to chat API validation.
  for _,u in ipairs({'target','mouseover','focus','pet'}) do if UnitExists(u) then local n=GetUnitName(u,true); if readable(n) and n==entry.target and readable(UnitIsPlayer(u)) and not UnitIsPlayer(u) then debugPrint('Non-player recipient'); return end end end
  local message=expand(s.message,entry.name,entry.target,me); if #message>255 then debugPrint('Expanded message exceeds 255 bytes'); return end
+ if isGroupMember(entry.target) then
+  debugPrint('Skipped group member',entry.target)
+  return
+ end
+ local targetKey=entry.target:lower()
+ local now=GetTime()
+ if lastWhisper[targetKey] and now-lastWhisper[targetKey]<WHISPER_COOLDOWN then
+  debugPrint('Skipped cooldown',entry.target)
+  return
+ end
  local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage; if not send then return end
- if s.channel=='EMOTE' then
-  queueEmote(message,entry.name)
-  debugPrint('Emote queued (click Send emote)',entry.name)
+ local ok,err=pcall(send,message,'WHISPER',nil,entry.target)
+ if ok then
+  lastWhisper[targetKey]=now
+  debugPrint('Whisper requested for',entry.target)
  else
-  local ok,err=pcall(send,message,'WHISPER',nil,entry.target)
-  if ok then debugPrint('Whisper requested for',entry.target) else debugPrint('Whisper failed',err) end
+  debugPrint('Whisper failed',err)
  end
 end)
 SLASH_BUFFALERT1='/ba'; SLASH_BUFFALERT2='/buffalert'; SlashCmdList.BUFFALERT=function(msg) if not db then return end; if msg:lower():match('^%s*debug%s*$') then db.debug=not db.debug; print('Buff Alert debug: '..(db.debug and 'ON' or 'OFF')) else open() end end
